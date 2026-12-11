@@ -134,4 +134,24 @@ describe("Auth API", () => {
       expect(response.status).toBe(401);
     });
   });
+
+  it("rejects login with an incorrect password with a 401 error", async () => {
+    const email = "aarav.kulkarni@example.com";
+
+    await request(app)
+      .post("/api/auth/register")
+      .send({
+        name: "Aarav Kulkarni",
+        email,
+        password: "StrongPassword123!",
+      })
+      .expect(201);
+
+    const response = await request(app).post("/api/auth/login").send({
+      email,
+      password: "WrongPassword123!",
+    });
+
+    expect(response.status).toBe(401);
+  });
 });

@@ -36,20 +36,32 @@ function hashPassword(password: string): string {
 }
 
 function verifyPassword(password: string, storedHash: string): boolean {
+  if (!password || typeof storedHash !== "string") {
+    return false;
+  }
+
   const parts = storedHash.split(":");
   if (parts.length !== 2) {
     return false;
   }
 
   const [salt, originalHex] = parts;
-  const originalBuf = Buffer.from(originalHex, "hex");
-  const derivedBuf = scryptSync(password, salt, 64);
-
-  if (originalBuf.length !== derivedBuf.length) {
+  if (!salt || !originalHex) {
     return false;
   }
 
-  return timingSafeEqual(originalBuf, derivedBuf);
+  try {
+    const originalBuf = Buffer.from(originalHex, "hex");
+    const derivedBuf = scryptSync(password, salt, 64);
+
+    if (originalBuf.length === 0 || originalBuf.length !== derivedBuf.length) {
+      return false;
+    }
+
+    return timingSafeEqual(originalBuf, derivedBuf);
+  } catch {
+    return false;
+  }
 }
 
 function base64UrlEncode(input: string): string {
@@ -142,7 +154,7 @@ async login(input: LoginInput): Promise<LoginResult> {
 
     const user = await this.authRepository.findByEmail(normalizedEmail);
 
-    if (!user || !verifyPassword(password, user.passwordHash)) {
+    if (!user || !password || !verifyPassword(password, user.passwordHash)) {
       throw new UnauthorizedError("Invalid credentials");
     }
 
