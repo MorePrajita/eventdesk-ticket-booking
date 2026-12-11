@@ -15,6 +15,15 @@ export interface PublicUser {
   role: "USER" | "ADMIN";
 }
 
+class ConflictError extends Error {
+  statusCode = 409;
+
+  constructor(message: string) {
+    super(message);
+    this.name = "ConflictError";
+  }
+}
+
 function hashPassword(password: string): string {
   const salt = randomBytes(16).toString("hex");
   const derived = scryptSync(password, salt, 64).toString("hex");
@@ -34,9 +43,16 @@ export class AuthService {
   constructor(private readonly authRepository: AuthRepository) {}
 
   async register(input: RegisterInput): Promise<PublicUser> {
+    const normalizedEmail = input.email.trim().toLowerCase();
+
+    const existingUser = await this.authRepository.findByEmail(normalizedEmail);
+    if (existingUser) {
+      throw new ConflictError("Email already in use");
+    }
+
     const user = await this.authRepository.create({
       name: input.name,
-      email: input.email,
+      email: normalizedEmail,
       passwordHash: hashPassword(input.password),
       role: "USER",
     });

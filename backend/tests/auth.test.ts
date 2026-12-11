@@ -39,4 +39,25 @@ describe("POST /api/auth/register", () => {
     expect(response.body).not.toHaveProperty("passwordHash");
     expect(response.body).not.toHaveProperty("password");
   });
+
+  it("normalizes email casing/whitespace and rejects duplicate email registration with a 409 conflict", async () => {
+    await request(app)
+      .post("/api/auth/register")
+      .send({
+        name: "Aarav Kulkarni",
+        email: "aarav.kulkarni@example.com",
+        password: "StrongPassword123!",
+      })
+      .expect(201);
+
+    const duplicateResponse = await request(app)
+      .post("/api/auth/register")
+      .send({
+        name: "Another Aarav",
+        email: "  AARAV.Kulkarni@Example.COM  ",
+        password: "AnotherPassword123!",
+      });
+
+    expect(duplicateResponse.status).toBe(409);
+  });
 });

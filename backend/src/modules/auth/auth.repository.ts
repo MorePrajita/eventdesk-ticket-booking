@@ -9,10 +9,15 @@ export interface CreateUserInput {
 
 export interface AuthRepository {
   create(input: CreateUserInput): Promise<UserDocument>;
+  findByEmail(email: string): Promise<UserDocument | null>;
 }
 
 export class MongooseAuthRepository implements AuthRepository {
   async create(input: CreateUserInput): Promise<UserDocument> {
     return UserModel.create(input);
+  }
+
+  async findByEmail(email: string): Promise<UserDocument | null> {
+    return UserModel.findOne({ email }).exec();
   }
 }
