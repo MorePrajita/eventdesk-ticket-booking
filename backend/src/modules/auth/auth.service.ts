@@ -148,13 +148,20 @@ export class AuthService {
   }
 
 async login(input: LoginInput): Promise<LoginResult> {
-    const rawEmail = typeof input?.email === "string" ? input.email : "";
-    const password = typeof input?.password === "string" ? input.password : "";
-    const normalizedEmail = rawEmail.trim().toLowerCase();
+    if (typeof input?.email !== "string" || input.email.trim().length === 0) {
+      throw new BadRequestError("Email is required");
+    }
+
+    if (typeof input?.password !== "string" || input.password.length === 0) {
+      throw new BadRequestError("Password is required");
+    }
+
+    const normalizedEmail = input.email.trim().toLowerCase();
+    const password = input.password;
 
     const user = await this.authRepository.findByEmail(normalizedEmail);
 
-    if (!user || !password || !verifyPassword(password, user.passwordHash)) {
+    if (!user || !verifyPassword(password, user.passwordHash)) {
       throw new UnauthorizedError("Invalid credentials");
     }
 

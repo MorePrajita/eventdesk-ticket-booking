@@ -154,4 +154,19 @@ describe("Auth API", () => {
 
     expect(response.status).toBe(401);
   });
+
+  it("rejects login with missing or empty email or password with a 400 error", async () => {
+    const invalidLoginPayloads = [
+      { password: "StrongPassword123!" },
+      { email: "", password: "StrongPassword123!" },
+      { email: "   ", password: "StrongPassword123!" },
+      { email: "aarav.kulkarni@example.com" },
+      { email: "aarav.kulkarni@example.com", password: "" },
+    ];
+
+    for (const payload of invalidLoginPayloads) {
+      const response = await request(app).post("/api/auth/login").send(payload);
+      expect(response.status).toBe(400);
+    }
+  });
 });
