@@ -135,12 +135,15 @@ export class AuthService {
     return toPublicUser(user);
   }
 
-  async login(input: LoginInput): Promise<LoginResult> {
-    const normalizedEmail = input.email.trim().toLowerCase();
+async login(input: LoginInput): Promise<LoginResult> {
+    const rawEmail = typeof input?.email === "string" ? input.email : "";
+    const password = typeof input?.password === "string" ? input.password : "";
+    const normalizedEmail = rawEmail.trim().toLowerCase();
+
     const user = await this.authRepository.findByEmail(normalizedEmail);
 
-    if (!user || !verifyPassword(input.password, user.passwordHash)) {
-      throw new Error("Invalid credentials");
+    if (!user || !verifyPassword(password, user.passwordHash)) {
+      throw new UnauthorizedError("Invalid credentials");
     }
 
     const token = signJwt({
