@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import request from "supertest";
 import app from "../src/app";
+import { UserModel } from "../src/modules/auth/user.model";
 import {
   connectTestDb,
   disconnectTestDb,
@@ -73,5 +74,28 @@ describe("POST /api/auth/register", () => {
       const response = await request(app).post("/api/auth/register").send(payload);
       expect(response.status).toBe(400);
     }
+  });
+
+  it("hashes the user password before persisting rather than storing plaintext", async () => {
+    const plainPassword = "StrongPassword123!";
+
+    await request(app)
+      .post("/api/auth/register")
+      .send({
+        name: "Aarav Kulkarni",
+        email: "aarav.kulkarni@example.com",
+        password: plainPassword,
+      })
+      .expect(201);
+
+    const savedUser = await UserModel.findOne({
+      email: "aarav.kulkarni@example.com",
+    }).exec();
+
+    expect(savedUser).not.toBeNull();
+    expect(savedUser!.passwordHash).toBeDefined();
+    expect(savedUser!.passwordHash).not.toBe(plainPassword);
+    expect(savedUser!.passwordHash).not.toContain(plainPassword);
+    expect(savedUser!.passwordHash.split(":")).toHaveLength(2);
   });
 });
