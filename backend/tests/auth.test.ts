@@ -98,4 +98,29 @@ describe("POST /api/auth/register", () => {
     expect(savedUser!.passwordHash).not.toContain(plainPassword);
     expect(savedUser!.passwordHash.split(":")).toHaveLength(2);
   });
+
+  describe("POST /api/auth/login", () => {
+  it("logs in an existing user with valid email and password and returns a JWT token", async () => {
+    const email = "aarav.kulkarni@example.com";
+    const password = "StrongPassword123!";
+
+    await request(app)
+      .post("/api/auth/register")
+      .send({
+        name: "Aarav Kulkarni",
+        email,
+        password,
+      })
+      .expect(201);
+
+    const response = await request(app).post("/api/auth/login").send({
+      email,
+      password,
+    });
+
+    expect(response.status).toBe(200);
+    expect(typeof response.body.token).toBe("string");
+    expect(response.body.token.split(".")).toHaveLength(3);
+  });
+});
 });

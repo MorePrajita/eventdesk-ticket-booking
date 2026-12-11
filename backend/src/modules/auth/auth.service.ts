@@ -1,10 +1,15 @@
-import { randomBytes, scryptSync } from "crypto";
-import { BadRequestError, ConflictError } from "../../utils/app-error";
+import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "crypto";
+import { BadRequestError, ConflictError, UnauthorizedError } from "../../utils/app-error";
 import { AuthRepository } from "./auth.repository";
 import { UserDocument } from "./user.model";
 
 export interface RegisterInput {
   name: string;
+  email: string;
+  password: string;
+}
+
+export interface LoginInput {
   email: string;
   password: string;
 }
@@ -16,6 +21,11 @@ export interface PublicUser {
   role: "USER" | "ADMIN";
 }
 
+export interface LoginResult {
+  token: string;
+  user: PublicUser;
+}
+
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD_LENGTH = 8;
 
@@ -23,6 +33,42 @@ function hashPassword(password: string): string {
   const salt = randomBytes(16).toString("hex");
   const derived = scryptSync(password, salt, 64).toString("hex");
   return `${salt}:${derived}`;
+}
+
+function verifyPassword(password: string, storedHash: string): boolean {
+  const parts = storedHash.split(":");
+  if (parts.length !== 2) {
+    return false;
+  }
+
+  const [salt, originalHex] = parts;
+  const originalBuf = Buffer.from(originalHex, "hex");
+  const derivedBuf = scryptSync(password, salt, 64);
+
+  if (originalBuf.length !== derivedBuf.length) {
+    return false;
+  }
+
+  return timingSafeEqual(originalBuf, derivedBuf);
+}
+
+function base64UrlEncode(input: string): string {
+  return Buffer.from(input, "utf8").toString("base64url");
+}
+
+function signJwt(payload: Record<string, unknown>): string {
+  const secret = process.env.JWT_SECRET ?? "dev-secret";
+  const now = Math.floor(Date.now() / 1000);
+  const fullPayload = {
+    ...payload,
+    iat: now,
+    exp: now + 60 * 60,
+  };
+  const header = base64UrlEncode(JSON.stringify({ alg: "HS256", typ: "JWT" }));
+  const body = base64UrlEncode(JSON.stringify(fullPayload));
+  const data = `${header}.${body}`;
+  const signature = createHmac("sha256", secret).update(data).digest("base64url");
+  return `${data}.${signature}`;
 }
 
 function toPublicUser(user: UserDocument): PublicUser {
@@ -72,27 +118,7 @@ export class AuthService {
   constructor(private readonly authRepository: AuthRepository) {}
 
   async register(input: RegisterInput): Promise<PublicUser> {
-    if (typeof input?.name !== "string" || input.name.trim().length === 0) {
-      throw new BadRequestError("Name is required");
-    }
-
-    if (typeof input?.email !== "string") {
-      throw new BadRequestError("Email is required");
-    }
-
-    const normalizedEmail = input.email.trim().toLowerCase();
-    if (!EMAIL_REGEX.test(normalizedEmail)) {
-      throw new BadRequestError("Invalid email format");
-    }
-
-    if (
-      typeof input?.password !== "string" ||
-      input.password.length < MIN_PASSWORD_LENGTH
-    ) {
-      throw new BadRequestError(
-        `Password must be at least ${MIN_PASSWORD_LENGTH} characters long`
-      );
-    }
+    const { name, normalizedEmail, password } = validateRegistrationInput(input);
 
     const existingUser = await this.authRepository.findByEmail(normalizedEmail);
     if (existingUser) {
@@ -100,12 +126,32 @@ export class AuthService {
     }
 
     const user = await this.authRepository.create({
-      name: input.name.trim(),
+      name,
       email: normalizedEmail,
-      passwordHash: hashPassword(input.password),
+      passwordHash: hashPassword(password),
       role: "USER",
     });
 
     return toPublicUser(user);
+  }
+
+  async login(input: LoginInput): Promise<LoginResult> {
+    const normalizedEmail = input.email.trim().toLowerCase();
+    const user = await this.authRepository.findByEmail(normalizedEmail);
+
+    if (!user || !verifyPassword(input.password, user.passwordHash)) {
+      throw new Error("Invalid credentials");
+    }
+
+    const token = signJwt({
+      sub: user._id.toString(),
+      email: user.email,
+      role: user.role,
+    });
+
+    return {
+      token,
+      user: toPublicUser(user),
+    };
   }
 }

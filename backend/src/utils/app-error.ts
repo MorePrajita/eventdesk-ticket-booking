@@ -14,6 +14,12 @@ export class BadRequestError extends AppError {
   }
 }
 
+export class UnauthorizedError extends AppError {
+  constructor(message = "Authentication required") {
+    super(401, message);
+  }
+}
+
 export class ConflictError extends AppError {
   constructor(message = "Resource already exists") {
     super(409, message);
