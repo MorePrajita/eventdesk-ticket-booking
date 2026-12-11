@@ -1,0 +1,42 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import request from "supertest";
+import app from "../src/app";
+import {
+  connectTestDb,
+  disconnectTestDb,
+  resetTestDb,
+} from "./helpers/db";
+
+describe("POST /api/auth/register", () => {
+  beforeAll(async () => {
+    await connectTestDb();
+  });
+
+  beforeEach(async () => {
+    await resetTestDb();
+  });
+
+  afterAll(async () => {
+    await disconnectTestDb();
+  });
+
+  it("registers a new user with valid name, email, and password and returns a 201 response without exposing the password hash", async () => {
+    const payload = {
+      name: "Aarav Kulkarni",
+      email: "aarav.kulkarni@example.com",
+      password: "StrongPassword123!",
+    };
+
+    const response = await request(app).post("/api/auth/register").send(payload);
+
+    expect(response.status).toBe(201);
+    expect(response.body).toMatchObject({
+      name: "Aarav Kulkarni",
+      email: "aarav.kulkarni@example.com",
+      role: "USER",
+    });
+    expect(response.body.id ?? response.body._id).toBeDefined();
+    expect(response.body).not.toHaveProperty("passwordHash");
+    expect(response.body).not.toHaveProperty("password");
+  });
+});

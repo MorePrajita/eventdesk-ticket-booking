@@ -1,31 +1,27 @@
-@"
 # Dependencies
 node_modules/
-*/node_modules/
+.pnp/
+.pnp.js
+
+# Environment variables and secrets
+.env
+.env.local
+.env.*.local
+!.env.example
 
 # Build outputs
 dist/
 build/
-*/dist/
-*/build/
+coverage/
 
-# Environment variables & secrets
-.env
-.env.*
-!.env.example
-*/.env
-*/.env.*
-!*/*.env.example
-
-# OS, editor & Word temp files
+# Logs and OS/editor files
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
 .DS_Store
 Thumbs.db
-.vscode/
-.idea/
-~$*
-~*
-
-# Test coverage / logs
-coverage/
-*.log
-"@ | Out-File -FilePath .gitignore -Encoding utf8
+.vscode/*
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/tasks.json

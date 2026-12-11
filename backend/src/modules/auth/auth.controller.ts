@@ -1,0 +1,17 @@
+import { NextFunction, Request, RequestHandler, Response } from "express";
+import { AuthService } from "./auth.service";
+
+const asyncHandler =
+  (fn: (req: Request, res: Response) => Promise<void>): RequestHandler =>
+  (req: Request, res: Response, next: NextFunction) => {
+    void fn(req, res).catch(next);
+  };
+
+export class AuthController {
+  constructor(private readonly authService: AuthService) {}
+
+  register: RequestHandler = asyncHandler(async (req, res) => {
+    const user = await this.authService.register(req.body);
+    res.status(201).json(user);
+  });
+}
