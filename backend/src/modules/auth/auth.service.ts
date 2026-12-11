@@ -1,4 +1,5 @@
 import { randomBytes, scryptSync } from "crypto";
+import { BadRequestError, ConflictError } from "../../utils/app-error";
 import { AuthRepository } from "./auth.repository";
 import { UserDocument } from "./user.model";
 
@@ -15,14 +16,8 @@ export interface PublicUser {
   role: "USER" | "ADMIN";
 }
 
-class ConflictError extends Error {
-  statusCode = 409;
-
-  constructor(message: string) {
-    super(message);
-    this.name = "ConflictError";
-  }
-}
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MIN_PASSWORD_LENGTH = 8;
 
 function hashPassword(password: string): string {
   const salt = randomBytes(16).toString("hex");
@@ -39,11 +34,65 @@ function toPublicUser(user: UserDocument): PublicUser {
   };
 }
 
+function validateRegistrationInput(input: RegisterInput): {
+  name: string;
+  normalizedEmail: string;
+  password: string;
+} {
+  if (typeof input?.name !== "string" || input.name.trim().length === 0) {
+    throw new BadRequestError("Name is required");
+  }
+
+  if (typeof input?.email !== "string") {
+    throw new BadRequestError("Email is required");
+  }
+
+  const normalizedEmail = input.email.trim().toLowerCase();
+  if (!EMAIL_REGEX.test(normalizedEmail)) {
+    throw new BadRequestError("Invalid email format");
+  }
+
+  if (
+    typeof input?.password !== "string" ||
+    input.password.length < MIN_PASSWORD_LENGTH
+  ) {
+    throw new BadRequestError(
+      `Password must be at least ${MIN_PASSWORD_LENGTH} characters long`
+    );
+  }
+
+  return {
+    name: input.name.trim(),
+    normalizedEmail,
+    password: input.password,
+  };
+}
+
 export class AuthService {
   constructor(private readonly authRepository: AuthRepository) {}
 
   async register(input: RegisterInput): Promise<PublicUser> {
+    if (typeof input?.name !== "string" || input.name.trim().length === 0) {
+      throw new BadRequestError("Name is required");
+    }
+
+    if (typeof input?.email !== "string") {
+      throw new BadRequestError("Email is required");
+    }
+
     const normalizedEmail = input.email.trim().toLowerCase();
+    if (!EMAIL_REGEX.test(normalizedEmail)) {
+      throw new BadRequestError("Invalid email format");
+    }
+
+    if (
+      typeof input?.password !== "string" ||
+      input.password.length < MIN_PASSWORD_LENGTH
+    ) {
+      throw new BadRequestError(
+        `Password must be at least ${MIN_PASSWORD_LENGTH} characters long`
+      );
+    }
 
     const existingUser = await this.authRepository.findByEmail(normalizedEmail);
     if (existingUser) {
@@ -51,7 +100,7 @@ export class AuthService {
     }
 
     const user = await this.authRepository.create({
-      name: input.name,
+      name: input.name.trim(),
       email: normalizedEmail,
       passwordHash: hashPassword(input.password),
       role: "USER",

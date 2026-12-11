@@ -60,4 +60,18 @@ describe("POST /api/auth/register", () => {
 
     expect(duplicateResponse.status).toBe(409);
   });
+
+  it("rejects registration with missing or invalid fields with a 400 error", async () => {
+    const invalidPayloads = [
+      { name: "", email: "valid@example.com", password: "StrongPassword123!" },
+      { name: "Aarav Kulkarni", email: "not-an-email", password: "StrongPassword123!" },
+      { name: "Aarav Kulkarni", email: "valid@example.com", password: "123" },
+      { email: "valid@example.com", password: "StrongPassword123!" },
+    ];
+
+    for (const payload of invalidPayloads) {
+      const response = await request(app).post("/api/auth/register").send(payload);
+      expect(response.status).toBe(400);
+    }
+  });
 });
