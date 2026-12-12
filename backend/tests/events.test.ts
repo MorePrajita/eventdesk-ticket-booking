@@ -30,6 +30,23 @@ async function createAdminAndGetToken(): Promise<string> {
   return loginRes.body.token;
 }
 
+async function createUserAndGetToken(): Promise<string> {
+  const email = "attendee@example.com";
+  const password = "UserPassword123!";
+
+  await request(app)
+    .post("/api/auth/register")
+    .send({ name: "Regular Attendee", email, password })
+    .expect(201);
+
+  const loginRes = await request(app)
+    .post("/api/auth/login")
+    .send({ email, password })
+    .expect(200);
+
+  return loginRes.body.token;
+}
+
 describe("Events API", () => {
   beforeAll(async () => {
     const workerId = process.env.VITEST_WORKER_ID ?? "1";
@@ -80,6 +97,45 @@ describe("Events API", () => {
         availableSeats: 120,
       });
       expect(typeof response.body.id).toBe("string");
+    });
+    it("forbids a regular USER from creating an event with 403", async () => {
+      const userToken = await createUserAndGetToken();
+
+      const response = await request(app)
+        .post("/api/events")
+        .set("Authorization", `Bearer ${userToken}`)
+        .send({
+          title: "Unauthorized Event",
+          description: "Should be blocked",
+          venue: "Pune",
+          date: new Date(Date.now() + 86400000).toISOString(),
+          price: 100,
+          totalSeats: 50,
+        });
+
+      expect(response.status).toBe(403);
+    });
+
+    it("rejects invalid event payloads with a 400 error", async () => {
+      const adminToken = await createAdminAndGetToken();
+      const validDate = new Date(Date.now() + 86400000).toISOString();
+
+      const invalidPayloads = [
+        { description: "Desc", venue: "Pune", date: validDate, price: 100, totalSeats: 50 },
+        { title: "Event", description: "Desc", venue: "", date: validDate, price: 100, totalSeats: 50 },
+        { title: "Event", description: "Desc", venue: "Pune", date: "not-a-date", price: 100, totalSeats: 50 },
+        { title: "Event", description: "Desc", venue: "Pune", date: validDate, price: -10, totalSeats: 50 },
+        { title: "Event", description: "Desc", venue: "Pune", date: validDate, price: 100, totalSeats: 0 },
+      ];
+
+      for (const payload of invalidPayloads) {
+        const res = await request(app)
+          .post("/api/events")
+          .set("Authorization", `Bearer ${adminToken}`)
+          .send(payload);
+
+        expect(res.status).toBe(400);
+      }
     });
   });
 });
