@@ -253,5 +253,30 @@ describe("Auth API", () => {
       .set("Authorization", "Bearer   ");
     expect(emptyBearerRes.status).toBe(401);
   });
+  it("rejects requests with an expired Bearer token with a 401 error", async () => {
+    const { createHmac } = await import("crypto");
+    const secret = process.env.JWT_SECRET ?? "dev-secret";
+    const encode = (obj: Record<string, unknown>) =>
+      Buffer.from(JSON.stringify(obj), "utf8").toString("base64url");
+
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    const unsignedToken = `${encode({ alg: "HS256", typ: "JWT" })}.${encode({
+      sub: "507f1f77bcf86cd799439011",
+      email: "aarav.kulkarni@example.com",
+      role: "USER",
+      iat: nowSeconds - 120,
+      exp: nowSeconds - 60,
+    })}`;
+    const signature = createHmac("sha256", secret)
+      .update(unsignedToken)
+      .digest("base64url");
+    const expiredToken = `${unsignedToken}.${signature}`;
+
+    const response = await request(app)
+      .get("/api/auth/me")
+      .set("Authorization", `Bearer ${expiredToken}`);
+
+    expect(response.status).toBe(401);
+  });
   });
 });
