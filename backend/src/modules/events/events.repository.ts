@@ -1,4 +1,4 @@
-import { Types } from "mongoose";
+import mongoose, { Types } from "mongoose";
 import { EventDocument, EventModel } from "./event.model";
 
 export interface CreateEventRecordInput {
@@ -13,6 +13,7 @@ export interface CreateEventRecordInput {
 }
 
 export interface EventsRepository {
+  decrementSeats(eventId: string, quantity: number): unknown;
   create(input: CreateEventRecordInput): Promise<EventDocument>;
   findAll(): Promise<EventDocument[]>;
   findById(id: string): Promise<EventDocument | null>;
@@ -33,5 +34,19 @@ export class MongooseEventsRepository implements EventsRepository {
     }
 
     return EventModel.findById(id).exec();
+  }
+  async decrementSeats(
+    eventId: string,
+    quantity: number
+  ): Promise<EventDocument | null> {
+    if (!mongoose.Types.ObjectId.isValid(eventId)) {
+      return null;
+    }
+
+    return EventModel.findOneAndUpdate(
+      { _id: eventId, availableSeats: { $gte: quantity } },
+      { $inc: { availableSeats: -quantity } },
+      { new: true }
+    ).exec();
   }
 }

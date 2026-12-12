@@ -1,0 +1,125 @@
+import { randomBytes, scryptSync } from "crypto";
+import mongoose from "mongoose";
+import request from "supertest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import app from "../src/app";
+import { UserModel } from "../src/modules/auth/user.model";
+
+function hashTestPassword(password: string): string {
+  const salt = randomBytes(16).toString("hex");
+  const derived = scryptSync(password, salt, 64).toString("hex");
+  return `${salt}:${derived}`;
+}
+
+async function createAdminAndGetToken(): Promise<string> {
+  const email = "organizer@example.com";
+  const password = "AdminPassword123!";
+
+  await UserModel.create({
+    name: "Event Organizer",
+    email,
+    passwordHash: hashTestPassword(password),
+    role: "ADMIN",
+  });
+
+  const loginRes = await request(app)
+    .post("/api/auth/login")
+    .send({ email, password })
+    .expect(200);
+
+  return loginRes.body.token;
+}
+
+async function registerAndLoginUser(): Promise<{ token: string; userId: string }> {
+  const email = "buyer@example.com";
+  const password = "UserPassword123!";
+
+  const registerRes = await request(app)
+    .post("/api/auth/register")
+    .send({
+      name: "Ticket Buyer",
+      email,
+      password,
+    })
+    .expect(201);
+
+  const loginRes = await request(app)
+    .post("/api/auth/login")
+    .send({ email, password })
+    .expect(200);
+
+  return {
+    token: loginRes.body.token,
+    userId: registerRes.body.id,
+  };
+}
+
+describe("Bookings API", () => {
+  beforeAll(async () => {
+    const workerId = process.env.VITEST_WORKER_ID ?? "1";
+    const mongoUri =
+      process.env.MONGO_URI ??
+      `mongodb://127.0.0.1:27017/event_ticket_booking_test_${workerId}`;
+
+    if (mongoose.connection.readyState === 0) {
+      await mongoose.connect(mongoUri);
+    }
+  });
+
+  beforeEach(async () => {
+    const collections = mongoose.connection.collections;
+    for (const key of Object.keys(collections)) {
+      await collections[key].deleteMany({});
+    }
+  });
+
+  afterAll(async () => {
+    await mongoose.connection.close();
+  });
+
+  describe("POST /api/bookings", () => {
+    it("creates a confirmed booking for an authenticated user and decrements availableSeats", async () => {
+      const adminToken = await createAdminAndGetToken();
+      const { token: userToken, userId } = await registerAndLoginUser();
+
+      const eventRes = await request(app)
+        .post("/api/events")
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({
+          title: "Indie Music Night",
+          description: "Live acoustic performances",
+          venue: "Deccan Gymkhana Amphitheatre, Pune",
+          date: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString(),
+          price: 250,
+          totalSeats: 50,
+        })
+        .expect(201);
+
+      const eventId: string = eventRes.body.id;
+
+      const bookingRes = await request(app)
+        .post("/api/bookings")
+        .set("Authorization", `Bearer ${userToken}`)
+        .send({
+          eventId,
+          quantity: 3,
+        });
+
+      expect(bookingRes.status).toBe(201);
+      expect(bookingRes.body).toMatchObject({
+        eventId,
+        userId,
+        quantity: 3,
+        totalAmount: 750,
+        status: "CONFIRMED",
+      });
+      expect(typeof bookingRes.body.id).toBe("string");
+
+      const updatedEventRes = await request(app)
+        .get(`/api/events/${eventId}`)
+        .expect(200);
+
+      expect(updatedEventRes.body.availableSeats).toBe(47);
+    });
+  });
+});
