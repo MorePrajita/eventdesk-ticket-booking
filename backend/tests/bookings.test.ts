@@ -122,4 +122,65 @@ describe("Bookings API", () => {
       expect(updatedEventRes.body.availableSeats).toBe(47);
     });
   });
+  it("rejects overbooking and invalid quantities with 400 and missing events with 404", async () => {
+      const adminToken = await createAdminAndGetToken();
+      const { token: userToken } = await registerAndLoginUser();
+
+      const eventRes = await request(app)
+        .post("/api/events")
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({
+          title: "Small Workshop",
+          description: "Limited capacity hands-on lab",
+          venue: "Kolhapur",
+          date: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString(),
+          price: 150,
+          totalSeats: 2,
+        })
+        .expect(201);
+
+      const eventId: string = eventRes.body.id;
+
+      // Overbooking attempt -> 400
+      const overbookRes = await request(app)
+        .post("/api/bookings")
+        .set("Authorization", `Bearer ${userToken}`)
+        .send({ eventId, quantity: 3 });
+
+      expect(overbookRes.status).toBe(400);
+
+      const eventAfterOverbook = await request(app)
+        .get(`/api/events/${eventId}`)
+        .expect(200);
+      expect(eventAfterOverbook.body.availableSeats).toBe(2);
+
+      // Invalid quantities / missing eventId -> 400
+      const badPayloads = [
+        { eventId, quantity: 0 },
+        { eventId, quantity: -1 },
+        { eventId, quantity: 1.5 },
+        { eventId: "", quantity: 1 },
+      ];
+
+      for (const payload of badPayloads) {
+        const badRes = await request(app)
+          .post("/api/bookings")
+          .set("Authorization", `Bearer ${userToken}`)
+          .send(payload);
+        expect(badRes.status).toBe(400);
+      }
+
+      // Missing / invalid eventId -> 404
+      const missingRes = await request(app)
+        .post("/api/bookings")
+        .set("Authorization", `Bearer ${userToken}`)
+        .send({ eventId: "507f1f77bcf86cd799439011", quantity: 1 });
+      expect(missingRes.status).toBe(404);
+
+      const invalidIdRes = await request(app)
+        .post("/api/bookings")
+        .set("Authorization", `Bearer ${userToken}`)
+        .send({ eventId: "not-a-valid-id", quantity: 1 });
+      expect(invalidIdRes.status).toBe(404);
+    });
 });
