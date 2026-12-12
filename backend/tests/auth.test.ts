@@ -169,4 +169,89 @@ describe("Auth API", () => {
       expect(response.status).toBe(400);
     }
   });
+
+  describe("JWT Authentication (GET /api/auth/me)", () => {
+    it("allows access with a valid Bearer token and returns the authenticated user payload", async () => {
+      const email = "aarav.kulkarni@example.com";
+      const password = "StrongPassword123!";
+
+      const registerRes = await request(app)
+        .post("/api/auth/register")
+        .send({
+          name: "Aarav Kulkarni",
+          email,
+          password,
+        })
+        .expect(201);
+
+      const loginRes = await request(app)
+        .post("/api/auth/login")
+        .send({
+          email,
+          password,
+        })
+        .expect(200);
+
+      const meRes = await request(app)
+        .get("/api/auth/me")
+        .set("Authorization", `Bearer ${loginRes.body.token}`);
+
+      expect(meRes.status).toBe(200);
+      expect(meRes.body).toMatchObject({
+        id: registerRes.body.id,
+        email,
+        role: "USER",
+      });
+    });
+
+    it("rejects requests with an invalid, malformed, or tampered Bearer token with a 401 error", async () => {
+    const registerRes = await request(app)
+      .post("/api/auth/register")
+      .send({
+        name: "Aarav Kulkarni",
+        email: "aarav.kulkarni@example.com",
+        password: "StrongPassword123!",
+      })
+      .expect(201);
+
+    const loginRes = await request(app)
+      .post("/api/auth/login")
+      .send({
+        email: registerRes.body.email,
+        password: "StrongPassword123!",
+      })
+      .expect(200);
+
+    const validToken: string = loginRes.body.token;
+    const [header, payload, signature] = validToken.split(".");
+    const tamperedPayload = Buffer.from(
+      JSON.stringify({
+        ...JSON.parse(Buffer.from(payload, "base64url").toString("utf8")),
+        role: "ADMIN",
+      }),
+      "utf8"
+    ).toString("base64url");
+    const tamperedToken = `${header}.${tamperedPayload}.${signature}`;
+
+    const badTokens = [
+      "not-a-jwt",
+      "only.two-parts",
+      tamperedToken,
+      `${header}.${payload}.invalidsignature`,
+    ];
+
+    for (const token of badTokens) {
+      const res = await request(app)
+        .get("/api/auth/me")
+        .set("Authorization", `Bearer ${token}`);
+
+      expect(res.status).toBe(401);
+    }
+
+    const emptyBearerRes = await request(app)
+      .get("/api/auth/me")
+      .set("Authorization", "Bearer   ");
+    expect(emptyBearerRes.status).toBe(401);
+  });
+  });
 });

@@ -176,4 +176,13 @@ async login(input: LoginInput): Promise<LoginResult> {
       user: toPublicUser(user),
     };
   }
+
+  async getCurrentUser(userId: string): Promise<PublicUser> {
+    const user = await this.authRepository.findById(userId);
+    if (!user) {
+      throw new UnauthorizedError("User not found");
+    }
+
+    return toPublicUser(user);
+  }
 }
