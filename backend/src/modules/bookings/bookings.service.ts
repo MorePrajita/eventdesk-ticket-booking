@@ -33,6 +33,11 @@ export class BookingsService {
     private readonly bookingsRepository: BookingsRepository,
     private readonly eventsRepository: EventsRepository
   ) {}
+   
+  async getUserBookings(userId: string): Promise<BookingResponse[]> {
+    const bookings = await this.bookingsRepository.findByUserId(userId);
+    return bookings.map(toBookingResponse);
+  }
 
   async createBooking(
     input: CreateBookingInput,

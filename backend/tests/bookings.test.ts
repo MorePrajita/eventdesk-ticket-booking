@@ -183,4 +183,70 @@ describe("Bookings API", () => {
         .send({ eventId: "not-a-valid-id", quantity: 1 });
       expect(invalidIdRes.status).toBe(404);
     });
+
+    describe("GET /api/bookings/me", () => {
+    it("rejects unauthenticated requests with 401 and returns only the current user's bookings", async () => {
+      const unauthRes = await request(app).get("/api/bookings/me");
+      expect(unauthRes.status).toBe(401);
+
+      const adminToken = await createAdminAndGetToken();
+      const { token: userAToken, userId: userAId } = await registerAndLoginUser();
+
+      // Register and log in second user
+      const userBEmail = "buyer2@example.com";
+      const userBPassword = "User2Password123!";
+      await request(app)
+        .post("/api/auth/register")
+        .send({ name: "Second Buyer", email: userBEmail, password: userBPassword })
+        .expect(201);
+      const userBLogin = await request(app)
+        .post("/api/auth/login")
+        .send({ email: userBEmail, password: userBPassword })
+        .expect(200);
+      const userBToken: string = userBLogin.body.token;
+
+      const eventRes = await request(app)
+        .post("/api/events")
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({
+          title: "Cloud & DevOps Meetup",
+          description: "Containers and CI/CD",
+          venue: "Pune Tech Park",
+          date: new Date(Date.now() + 6 * 24 * 60 * 60 * 1000).toISOString(),
+          price: 300,
+          totalSeats: 40,
+        })
+        .expect(201);
+
+      const eventId: string = eventRes.body.id;
+
+      const bookingARes = await request(app)
+        .post("/api/bookings")
+        .set("Authorization", `Bearer ${userAToken}`)
+        .send({ eventId, quantity: 2 })
+        .expect(201);
+
+      await request(app)
+        .post("/api/bookings")
+        .set("Authorization", `Bearer ${userBToken}`)
+        .send({ eventId, quantity: 1 })
+        .expect(201);
+
+      const meBookingsRes = await request(app)
+        .get("/api/bookings/me")
+        .set("Authorization", `Bearer ${userAToken}`);
+
+      expect(meBookingsRes.status).toBe(200);
+      expect(Array.isArray(meBookingsRes.body)).toBe(true);
+      expect(meBookingsRes.body).toHaveLength(1);
+      expect(meBookingsRes.body[0]).toMatchObject({
+        id: bookingARes.body.id,
+        eventId,
+        userId: userAId,
+        quantity: 2,
+        totalAmount: 600,
+        status: "CONFIRMED",
+      });
+    });
+  });
 });

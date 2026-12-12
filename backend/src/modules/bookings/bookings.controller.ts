@@ -17,4 +17,11 @@ export class BookingsController {
     );
     res.status(201).json(booking);
   });
+
+  listMine: RequestHandler = asyncHandler(async (req, res) => {
+    const bookings = await this.bookingsService.getUserBookings(
+      req.user!.userId
+    );
+    res.status(200).json(bookings);
+  });
 }
