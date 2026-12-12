@@ -1,10 +1,12 @@
 import express, { NextFunction, Request, Response } from "express";
 import authRoutes from "./modules/auth/auth.routes";
+import eventsRoutes from "./modules/events/events.routes";
 
 const app = express();
 app.use(express.json());
 
 app.use("/api/auth", authRoutes);
+app.use("/api/events", eventsRoutes);
 
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   const statusCode =
