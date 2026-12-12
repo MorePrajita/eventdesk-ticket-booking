@@ -1,0 +1,3 @@
+# Backend TDD Session
+- Scope: Auth, Events, and Bookings modules (Vitest + Supertest, 21/21 passing tests)
+- Conversation Link: https://share.gemini.google/CMoLBDKFvR1k
