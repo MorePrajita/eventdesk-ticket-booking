@@ -1,4 +1,8 @@
-import { BadRequestError, NotFoundError } from "../../utils/app-error";
+import {
+  BadRequestError,
+  ForbiddenError,
+  NotFoundError,
+} from "../../utils/app-error";
 import { EventsRepository } from "../events/events.repository";
 import { BookingDocument, BookingStatus } from "./booking.model";
 import { BookingsRepository } from "./bookings.repository";
@@ -33,10 +37,43 @@ export class BookingsService {
     private readonly bookingsRepository: BookingsRepository,
     private readonly eventsRepository: EventsRepository
   ) {}
-   
+
   async getUserBookings(userId: string): Promise<BookingResponse[]> {
     const bookings = await this.bookingsRepository.findByUserId(userId);
     return bookings.map(toBookingResponse);
+  }
+
+  async cancelBooking(
+    bookingId: string,
+    userId: string
+  ): Promise<BookingResponse> {
+    const booking = await this.bookingsRepository.findById(bookingId);
+    if (!booking) {
+      throw new NotFoundError("Booking not found");
+    }
+
+    if (booking.userId.toString() !== userId) {
+      throw new ForbiddenError("You can only cancel your own bookings");
+    }
+
+    if (booking.status !== "CONFIRMED") {
+      throw new BadRequestError("Only confirmed bookings can be cancelled");
+    }
+
+    await this.eventsRepository.decrementSeats(
+      booking.eventId.toString(),
+      -booking.quantity
+    );
+
+    const updated = await this.bookingsRepository.updateStatus(
+      bookingId,
+      "CANCELLED"
+    );
+    if (!updated) {
+      throw new NotFoundError("Booking not found");
+    }
+
+    return toBookingResponse(updated);
   }
 
   async createBooking(

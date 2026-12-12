@@ -249,4 +249,74 @@ describe("Bookings API", () => {
       });
     });
   });
+  describe("PATCH /api/bookings/:id/cancel", () => {
+    it("cancels a confirmed booking, restores event availableSeats, and guards ownership and duplicate cancellation", async () => {
+      const adminToken = await createAdminAndGetToken();
+      const { token: userAToken } = await registerAndLoginUser();
+
+      const userBEmail = "otherbuyer@example.com";
+      const userBPassword = "OtherUserPassword123!";
+      await request(app)
+        .post("/api/auth/register")
+        .send({ name: "Other Buyer", email: userBEmail, password: userBPassword })
+        .expect(201);
+      const userBLogin = await request(app)
+        .post("/api/auth/login")
+        .send({ email: userBEmail, password: userBPassword })
+        .expect(200);
+      const userBToken: string = userBLogin.body.token;
+
+      const eventRes = await request(app)
+        .post("/api/events")
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({
+          title: "Design Systems Workshop",
+          description: "Tokens and accessible UI",
+          venue: "Kolhapur",
+          date: new Date(Date.now() + 8 * 24 * 60 * 60 * 1000).toISOString(),
+          price: 200,
+          totalSeats: 20,
+        })
+        .expect(201);
+
+      const eventId: string = eventRes.body.id;
+
+      const bookingRes = await request(app)
+        .post("/api/bookings")
+        .set("Authorization", `Bearer ${userAToken}`)
+        .send({ eventId, quantity: 4 })
+        .expect(201);
+
+      const bookingId: string = bookingRes.body.id;
+
+      // Another user cannot cancel userA's booking -> 403
+      const forbiddenCancelRes = await request(app)
+        .patch(`/api/bookings/${bookingId}/cancel`)
+        .set("Authorization", `Bearer ${userBToken}`);
+      expect(forbiddenCancelRes.status).toBe(403);
+
+      // Owner cancels booking -> 200 & seats restored
+      const cancelRes = await request(app)
+        .patch(`/api/bookings/${bookingId}/cancel`)
+        .set("Authorization", `Bearer ${userAToken}`);
+
+      expect(cancelRes.status).toBe(200);
+      expect(cancelRes.body).toMatchObject({
+        id: bookingId,
+        status: "CANCELLED",
+        quantity: 4,
+      });
+
+      const eventAfterCancel = await request(app)
+        .get(`/api/events/${eventId}`)
+        .expect(200);
+      expect(eventAfterCancel.body.availableSeats).toBe(20);
+
+      // Cancelling again -> 400
+      const duplicateCancelRes = await request(app)
+        .patch(`/api/bookings/${bookingId}/cancel`)
+        .set("Authorization", `Bearer ${userAToken}`);
+      expect(duplicateCancelRes.status).toBe(400);
+    });
+  });
 });

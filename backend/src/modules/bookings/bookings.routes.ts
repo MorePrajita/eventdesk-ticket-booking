@@ -13,5 +13,6 @@ const bookingsController = new BookingsController(bookingsService);
 
 router.get("/me", requireAuth, bookingsController.listMine);
 router.post("/", requireAuth, bookingsController.create);
+router.patch("/:id/cancel", requireAuth, bookingsController.cancel);
 
 export default router;

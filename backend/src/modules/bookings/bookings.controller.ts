@@ -24,4 +24,15 @@ export class BookingsController {
     );
     res.status(200).json(bookings);
   });
+
+  cancel: RequestHandler = asyncHandler(async (req, res) => {
+    const bookingId = Array.isArray(req.params.id)
+      ? req.params.id[0]
+      : req.params.id;
+    const booking = await this.bookingsService.cancelBooking(
+      bookingId,
+      req.user!.userId
+    );
+    res.status(200).json(booking);
+  });
 }

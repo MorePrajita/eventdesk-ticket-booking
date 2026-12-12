@@ -24,6 +24,21 @@ export class MongooseEventsRepository implements EventsRepository {
     return EventModel.create(input);
   }
 
+  async incrementSeats(
+    eventId: string,
+    quantity: number
+  ): Promise<EventDocument | null> {
+    if (!mongoose.Types.ObjectId.isValid(eventId)) {
+      return null;
+    }
+
+    return EventModel.findByIdAndUpdate(
+      eventId,
+      { $inc: { availableSeats: quantity } },
+      { new: true }
+    ).exec();
+  }
+
   async findAll(): Promise<EventDocument[]> {
     return EventModel.find().sort({ date: 1, createdAt: -1 }).exec();
   }
