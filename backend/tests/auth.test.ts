@@ -42,6 +42,25 @@ describe("Auth API", () => {
       expect(response.body).not.toHaveProperty("password");
     });
 
+    it("ignores client-supplied admin role during registration and assigns USER role", async () => {
+    const response = await request(app)
+      .post("/api/auth/register")
+      .send({
+        name: "Privilege Escalation Attempt",
+        email: "attacker@example.com",
+        password: "StrongPassword123!",
+        role: "ADMIN",
+      });
+
+    expect(response.status).toBe(201);
+    expect(response.body.role).toBe("USER");
+
+    const savedUser = await UserModel.findOne({
+      email: "attacker@example.com",
+    }).exec();
+    expect(savedUser?.role).toBe("USER");
+  });
+
     it("normalizes email casing/whitespace and rejects duplicate email registration with a 409 conflict", async () => {
       await request(app)
         .post("/api/auth/register")
