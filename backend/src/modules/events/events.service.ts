@@ -1,4 +1,4 @@
-import { BadRequestError } from "../../utils/app-error";
+import { BadRequestError, NotFoundError } from "../../utils/app-error";
 import { EventDocument } from "./event.model";
 import { EventsRepository } from "./events.repository";
 
@@ -24,12 +24,17 @@ export interface EventResponse {
 }
 
 export function toEventResponse(event: EventDocument): EventResponse {
+  const isoDate =
+    event.date instanceof Date
+      ? event.date.toISOString()
+      : new Date(event.date).toISOString();
+
   return {
     id: event._id.toString(),
     title: event.title,
     description: event.description,
     venue: event.venue,
-    date: event.date.toISOString(),
+    date: isoDate,
     price: event.price,
     totalSeats: event.totalSeats,
     availableSeats: event.availableSeats,
@@ -60,17 +65,15 @@ function validateCreateEventInput(input: CreateEventInput): {
     throw new BadRequestError("Venue is required");
   }
 
-  if (input?.date === undefined || input?.date === null || input?.date === "") {
-    throw new BadRequestError("Event date is required");
-  }
-
-  const parsedDate = new Date(input.date);
+  const parsedDate =
+    input?.date instanceof Date ? input.date : new Date(input?.date ?? "");
   if (Number.isNaN(parsedDate.getTime())) {
-    throw new BadRequestError("Invalid event date");
+    throw new BadRequestError("Valid event date is required");
   }
 
   if (
     typeof input?.price !== "number" ||
+    Number.isNaN(input.price) ||
     !Number.isFinite(input.price) ||
     input.price < 0
   ) {
@@ -80,7 +83,7 @@ function validateCreateEventInput(input: CreateEventInput): {
   if (
     typeof input?.totalSeats !== "number" ||
     !Number.isInteger(input.totalSeats) ||
-    input.totalSeats < 1
+    input.totalSeats <= 0
   ) {
     throw new BadRequestError("Total seats must be a positive integer");
   }
@@ -109,6 +112,20 @@ export class EventsService {
       availableSeats: validated.totalSeats,
       createdBy: adminUserId,
     });
+
+    return toEventResponse(event);
+  }
+
+  async listEvents(): Promise<EventResponse[]> {
+    const events = await this.eventsRepository.findAll();
+    return events.map(toEventResponse);
+  }
+
+  async getEventById(id: string): Promise<EventResponse> {
+    const event = await this.eventsRepository.findById(id);
+    if (!event) {
+      throw new NotFoundError("Event not found");
+    }
 
     return toEventResponse(event);
   }

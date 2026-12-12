@@ -1,7 +1,21 @@
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "crypto";
-import { BadRequestError, ConflictError, UnauthorizedError } from "../../utils/app-error";
-import { AuthRepository } from "./auth.repository";
+import {
+  BadRequestError,
+  ConflictError,
+  UnauthorizedError,
+} from "../../utils/app-error";
 import { UserDocument } from "./user.model";
+
+interface AuthRepository {
+  findByEmail(email: string): Promise<UserDocument | null>;
+  findById(id: string): Promise<UserDocument | null>;
+  create(input: {
+    name: string;
+    email: string;
+    passwordHash: string;
+    role: "USER" | "ADMIN";
+  }): Promise<UserDocument>;
+}
 
 export interface RegisterInput {
   name: string;
@@ -76,11 +90,15 @@ function signJwt(payload: Record<string, unknown>): string {
     iat: now,
     exp: now + 60 * 60,
   };
+
   const header = base64UrlEncode(JSON.stringify({ alg: "HS256", typ: "JWT" }));
   const body = base64UrlEncode(JSON.stringify(fullPayload));
-  const data = `${header}.${body}`;
-  const signature = createHmac("sha256", secret).update(data).digest("base64url");
-  return `${data}.${signature}`;
+  const unsignedToken = `${header}.${body}`;
+  const signature = createHmac("sha256", secret)
+    .update(unsignedToken)
+    .digest("base64url");
+
+  return `${unsignedToken}.${signature}`;
 }
 
 function toPublicUser(user: UserDocument): PublicUser {
@@ -147,7 +165,7 @@ export class AuthService {
     return toPublicUser(user);
   }
 
-async login(input: LoginInput): Promise<LoginResult> {
+  async login(input: LoginInput): Promise<LoginResult> {
     if (typeof input?.email !== "string" || input.email.trim().length === 0) {
       throw new BadRequestError("Email is required");
     }
@@ -157,11 +175,9 @@ async login(input: LoginInput): Promise<LoginResult> {
     }
 
     const normalizedEmail = input.email.trim().toLowerCase();
-    const password = input.password;
-
     const user = await this.authRepository.findByEmail(normalizedEmail);
 
-    if (!user || !verifyPassword(password, user.passwordHash)) {
+    if (!user || !verifyPassword(input.password, user.passwordHash)) {
       throw new UnauthorizedError("Invalid credentials");
     }
 

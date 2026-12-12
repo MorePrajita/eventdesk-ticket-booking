@@ -138,4 +138,72 @@ describe("Events API", () => {
       }
     });
   });
+  describe("GET /api/events", () => {
+    it("returns all created events with a 200 status", async () => {
+      const adminToken = await createAdminAndGetToken();
+      const futureDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+
+      await request(app)
+        .post("/api/events")
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({
+          title: "React & TypeScript Workshop",
+          description: "Hands-on session",
+          venue: "Kolhapur Tech Hub",
+          date: futureDate,
+          price: 299,
+          totalSeats: 60,
+        })
+        .expect(201);
+
+      const response = await request(app).get("/api/events");
+
+      expect(response.status).toBe(200);
+      expect(Array.isArray(response.body)).toBe(true);
+      expect(response.body).toHaveLength(1);
+      expect(response.body[0]).toMatchObject({
+        title: "React & TypeScript Workshop",
+        venue: "Kolhapur Tech Hub",
+        price: 299,
+        totalSeats: 60,
+        availableSeats: 60,
+      });
+    });
+  });
+
+  describe("GET /api/events/:id", () => {
+    it("returns a single event by ID with 200 and returns 404 for unknown or invalid IDs", async () => {
+      const adminToken = await createAdminAndGetToken();
+      const futureDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+
+      const created = await request(app)
+        .post("/api/events")
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({
+          title: "Backend Architecture Talk",
+          description: "TDD and clean layered APIs",
+          venue: "Pune IT Park",
+          date: futureDate,
+          price: 0,
+          totalSeats: 80,
+        })
+        .expect(201);
+
+      const okRes = await request(app).get(`/api/events/${created.body.id}`);
+      expect(okRes.status).toBe(200);
+      expect(okRes.body).toMatchObject({
+        id: created.body.id,
+        title: "Backend Architecture Talk",
+        price: 0,
+      });
+
+      const missingRes = await request(app).get(
+        "/api/events/507f1f77bcf86cd799439011"
+      );
+      expect(missingRes.status).toBe(404);
+
+      const invalidIdRes = await request(app).get("/api/events/not-a-valid-id");
+      expect(invalidIdRes.status).toBe(404);
+    });
+  });
 });
