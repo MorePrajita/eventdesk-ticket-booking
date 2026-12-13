@@ -18,7 +18,7 @@ function matchesCategory(event: EventItem, category: FilterCategory): boolean {
   if (category === "ALL") return true;
   if (category === "FREE") return event.price === 0;
 
-  const haystack = `${event.title} ${event.description}`.toLowerCase();
+  const haystack = `${event.title} ${event.description ?? ""}`.toLowerCase();
   if (category === "MUSIC") {
     return (
       haystack.includes("music") ||
@@ -68,7 +68,7 @@ export function EventsCatalogPage() {
       return (
         event.title.toLowerCase().includes(q) ||
         event.venue.toLowerCase().includes(q) ||
-        event.description.toLowerCase().includes(q)
+        (event.description ?? "").toLowerCase().includes(q)
       );
     });
   }, [events, searchQuery, activeFilter]);

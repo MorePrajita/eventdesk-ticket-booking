@@ -1,3 +1,38 @@
+export type UserRole = "USER" | "ADMIN";
+export type BookingStatus = "CONFIRMED" | "CANCELLED";
+
+export interface AuthUser {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+}
+
+export interface EventItem {
+  id: string;
+  title: string;
+  description?: string;
+  category?: string;
+  venue: string;
+  date: string;
+  price: number;
+  totalSeats: number;
+  availableSeats: number;
+  imageUrl?: string;
+  createdBy?: string;
+}
+
+export interface BookingItem {
+  id: string;
+  eventId: string;
+  userId: string;
+  quantity: number;
+  totalAmount: number;
+  status: BookingStatus;
+  createdAt: string;
+  event?: EventItem;
+}
+
 export interface EventOccupancyStat {
   eventId: string;
   title: string;
