@@ -43,6 +43,11 @@ export interface LoginResult {
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD_LENGTH = 8;
 
+function isConfiguredAdminEmail(normalizedEmail: string): boolean {
+  const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  return Boolean(adminEmail && normalizedEmail === adminEmail);
+}
+
 function hashPassword(password: string): string {
   const salt = randomBytes(16).toString("hex");
   const derived = scryptSync(password, salt, 64).toString("hex");
@@ -155,11 +160,15 @@ export class AuthService {
       throw new ConflictError("Email already in use");
     }
 
+    const assignedRole = isConfiguredAdminEmail(normalizedEmail)
+      ? "ADMIN"
+      : "USER";
+
     const user = await this.authRepository.create({
       name,
       email: normalizedEmail,
       passwordHash: hashPassword(password),
-      role: "USER",
+      role: assignedRole,
     });
 
     return toPublicUser(user);
@@ -179,6 +188,13 @@ export class AuthService {
 
     if (!user || !verifyPassword(input.password, user.passwordHash)) {
       throw new UnauthorizedError("Invalid credentials");
+    }
+
+    if (isConfiguredAdminEmail(normalizedEmail) && user.role !== "ADMIN") {
+      user.role = "ADMIN";
+      if (typeof (user as UserDocument & { save?: () => Promise<unknown> }).save === "function") {
+        await (user as UserDocument & { save: () => Promise<unknown> }).save();
+      }
     }
 
     const token = signJwt({

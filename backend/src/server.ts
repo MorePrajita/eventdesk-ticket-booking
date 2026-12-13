@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import mongoose from "mongoose";
 import app from "./app";
+import { ensureAdminFromEnv } from "./modules/auth/ensure-admin";
 
 if (existsSync(".env")) {
   process.loadEnvFile(".env");
@@ -14,6 +15,8 @@ async function startServer() {
   try {
     await mongoose.connect(MONGODB_URI);
     console.log("Connected to MongoDB");
+
+    await ensureAdminFromEnv();
 
     app.listen(PORT, () => {
       console.log(`Server running on http://localhost:${PORT}`);
