@@ -1,0 +1,18 @@
+@import "tailwindcss";
+
+@theme {
+  --color-cream: #FBEBDA;
+  --color-blush: #F8BED7;
+  --color-mauve: #C092AD;
+  --color-terracotta: #92745B;
+  --color-espresso: #3B2E25;
+}
+
+@layer base {
+  body {
+    background-color: var(--color-cream);
+    color: var(--color-espresso);
+    font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    margin: 0;
+  }
+}
