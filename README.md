@@ -132,8 +132,19 @@ Open `http://localhost:5173` in your browser.
 
 ## Test Report
 
-* Backend unit & integration test suites (`npx vitest run`) cover authentication, role-based access control, event creation, seat concurrency/validation, and ticket booking/cancellation workflows.
+All backend unit and integration test suites pass via Vitest (`npx vitest run`):
 
+```text
+ RUN  v2.1.9
+
+ ✓ tests/auth.test.ts (12)
+ ✓ tests/bookings.test.ts (4)
+ ✓ tests/events.test.ts (5)
+
+ Test Files  3 passed (3)
+      Tests  21 passed (21)
+
+* 
 ## My AI Usage
 
 * **Tools Used:** Gemini (for UI/UX system planning, TDD backend & React frontend implementation, debugging, and documentation).
